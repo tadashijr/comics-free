@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.comicsfree.reader"
+    android:versionCode="8" android:versionName="2.2.0">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+  <!-- Usada só pelo Wikcionário e pela tradução de trechos -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- Lembretes do plano de leitura -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <application android:label="Comics Free" android:icon="@mipmap/icon" android:allowBackup="false"
+      android:hardwareAccelerated="true" android:largeHeap="true" android:theme="@style/App">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <action android:name="android.intent.action.SEND"/>
+        <action android:name="android.intent.action.SEND_MULTIPLE"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="application/epub+zip"/>
+        <data android:mimeType="application/x-mobipocket-ebook"/>
+        <data android:mimeType="application/vnd.amazon.ebook"/>
+        <data android:mimeType="application/vnd.amazon.mobi8-ebook"/>
+        <data android:mimeType="application/vnd.comicbook+zip"/>
+        <data android:mimeType="application/vnd.comicbook-rar"/>
+        <data android:mimeType="application/x-cbz"/>
+        <data android:mimeType="application/x-cbr"/>
+        <!-- Gerenciadores que não conhecem CBR/CBZ/MOBI usam estes tipos genéricos -->
+        <data android:mimeType="application/octet-stream"/>
+        <data android:mimeType="application/zip"/>
+        <data android:mimeType="application/rar"/>
+        <data android:mimeType="application/vnd.rar"/>
+        <data android:mimeType="application/x-rar-compressed"/>
+      </intent-filter>
+    </activity>
+    <receiver android:name=".ReminderReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED"/>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="android.intent.action.TIME_SET"/>
+        <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

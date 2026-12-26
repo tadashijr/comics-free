@@ -1,0 +1,26 @@
+{
+  "name": "comics-free",
+  "version": "2.2.0",
+  "private": true,
+  "scripts": {
+    "web": "sh build-web.sh",
+    "apk": "sh build-apk.sh"
+  },
+  "dependencies": {
+    "foliate-js": "1.0.1",
+    "node-unrar-js": "2.0.2"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource-variable/bitter": "^6.0.0",
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.0",
+    "@fontsource-variable/literata": "^6.0.0",
+    "@fontsource-variable/lora": "^6.0.0",
+    "@fontsource-variable/merriweather": "^6.0.0",
+    "@fontsource/opendyslexic": "^6.0.0",
+    "esbuild": "^0.25.0",
+    "playwright-core": "^1.50.0",
+    "typescript": "^5.6.0"
+  }
+}

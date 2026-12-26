@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+<defs><pattern id="d" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2.500" cy="2.500" r="1.250" fill="#0086b8"/></pattern></defs>
+<path d="M54 41C47 35.500 38 34 29 35v32c5.500-.6 10.500-.2 15 1.200L42 78l9-7.200 3 1.700c7-4.500 16-6.500 25-5.500V35c-9-1-18 .5-25 6z" fill="#fff" stroke="#101820" stroke-width="3.600" stroke-linejoin="round"/>
+<path d="M54 41c7-5.500 16-7 25-6v32c-9-1-18 1-25 5.500z" fill="url(#d)"/>
+<path d="M54 41c7-5.500 16-7 25-6v32c-9-1-18 1-25 5.500z M54 41v31.500" fill="none" stroke="#101820" stroke-width="3.600" stroke-linejoin="round"/>
+</svg>

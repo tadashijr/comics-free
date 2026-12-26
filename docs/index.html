@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comics Free: leitor de quadrinhos e livros para Android</title>
+<meta name="description" content="Leitor Android gratuito e offline de CBR, CBZ, EPUB e MOBI, com leitura quadro a quadro, voz, notas e plano de leitura.">
+<link rel="icon" href="img/icone.png"><meta name="theme-color" content="#ffd400">
+<meta property="og:title" content="Comics Free"><meta property="og:description" content="Quadrinhos e livros no Android, offline e sem conta."><meta property="og:image" content="https://tadashijr.github.io/comics-free/img/estante.jpg">
+<style>
+@font-face{font-family:Cond;font-weight:600;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Cond;font-weight:800;src:url(fonts/barlow-condensed-latin-800-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Atk;font-weight:200 800;src:url(fonts/atkinson-normal.woff2) format("woff2");font-display:swap}
+:root{--ink:#101820;--y:#ffd400;--c:#0079a6;--bg:#fff;--soft:#eef2f4;--mut:#4d5a63}
+*{box-sizing:border-box;margin:0}body{font:18px/1.6 Atk,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.w{max-width:1120px;margin:auto;padding:0 24px}h1,h2,h3{font-family:Cond,"Arial Narrow",sans-serif;line-height:1.02;text-wrap:balance}
+a{color:var(--c)}a:focus-visible{outline:3px solid var(--c);outline-offset:3px}
+.hero{background:radial-gradient(circle,rgba(0,121,166,.55) 0 2.6px,transparent 3px) 0 0/16px 16px,var(--y);-webkit-mask:none;position:relative}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,var(--y) 42%,rgba(255,212,0,.15) 88%)}
+.hero .w{position:relative;display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:end;padding-top:64px}
+h1{font-weight:800;font-size:clamp(64px,11vw,136px);text-transform:uppercase;letter-spacing:-.015em}
+h1 span{display:inline-block;background:var(--ink);color:var(--y);padding:0 .14em .04em;transform:rotate(-2deg)}
+.lead{font-size:clamp(19px,2.2vw,23px);line-height:1.45;max-width:30ch;margin:22px 0 28px}
+.get{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;font:600 25px/1 Cond,sans-serif;padding:19px 28px;border-radius:8px}.get:hover{background:#26333e}
+.fine{font-size:15.5px;margin:14px 0 64px}
+.ph{display:block;width:100%;height:auto;border:9px solid var(--ink);border-radius:32px;background:var(--ink)}
+.hero .ph{max-width:330px;margin:auto auto -70px;position:relative}
+section{padding:88px 0}h2{font-weight:800;font-size:clamp(38px,5vw,60px);margin-bottom:16px}h3{font-weight:600;font-size:27px;margin-bottom:6px}
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}.feat+.feat{margin-top:96px}.feat .pics{display:grid;grid-template-columns:1fr 1fr;gap:18px}.feat .pics .ph:nth-child(2){margin-top:44px}
+.feat.flip .txt{order:2}.txt p{max-width:46ch}.txt ul{padding:0;list-style:none;margin-top:18px}.txt li{padding:11px 0;border-top:2px solid var(--ink)}
+.dark{background:var(--ink);color:#eef3f5}.dark a{color:var(--y)}
+.steps{counter-reset:n;list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:30px}.steps li{counter-increment:n}.steps li::before{content:counter(n);font:800 54px/1 Cond,sans-serif;color:var(--y);display:block;margin-bottom:8px}
+.sha{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;background:#1c2833;padding:14px 16px;border-radius:8px;margin-top:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:56px}.two p+p{margin-top:12px}
+footer{background:var(--soft);padding:44px 0;font-size:15.5px;color:var(--mut)}footer p+p{margin-top:8px}
+@media(max-width:820px){.hero .w,.feat,.two,.steps{grid-template-columns:1fr}.feat.flip .txt{order:0}.feat{gap:32px}.hero .w{padding-top:44px}.fine{margin-bottom:8px}.hero .ph{max-width:270px}section{padding:72px 0}.hero+section{padding-top:120px}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="w"><div>
+<h1>Comics <span>Free</span></h1>
+<p class="lead">Quadrinhos e livros no Android, sem internet, sem conta e sem anúncios.</p>
+<a class="get" href="ComicsFree.apk" download>Baixar APK 2.2.0</a>
+<p class="fine">1,1 MB. Android 8.0 ou mais recente.</p>
+</div><img class="ph" src="img/estante.jpg" width="780" height="1600" alt="Estante do Comics Free com a leitura de hoje, um quadrinho em andamento e a biblioteca"></div></header>
+
+<section><div class="w">
+<div class="feat"><div class="txt"><h2>Quadrinhos no seu ritmo</h2><p>Abra CBR, CBZ ou uma pasta de imagens. O app reconhece os quadros de cada página e leva você de um para o outro.</p>
+<ul><li>Página única, dupla, rolagem contínua ou quadro a quadro</li><li>Sentido ocidental ou mangá</li><li>Edições da mesma série agrupadas e em ordem</li></ul></div>
+<div class="pics"><img class="ph" loading="lazy" src="img/pagina.jpg" width="780" height="1600" alt="Página inteira de um quadrinho"><img class="ph" loading="lazy" src="img/quadro.jpg" width="780" height="1600" alt="O mesmo quadrinho ampliado em um único quadro"></div></div>
+<div class="feat flip"><div class="txt"><h2>Livros do jeito que você lê melhor</h2><p>EPUB, MOBI e AZW3 com a letra, as cores e o espaçamento que você escolher. O texto sempre mantém contraste com a página.</p>
+<ul><li>8 fontes, entre elas Atkinson Hyperlegible e OpenDyslexic</li><li>Leitura em voz alta com a voz do Android</li><li>Destaques e notas, com exportação em Markdown</li><li>Dicionário e tradução do trecho selecionado</li></ul></div>
+<div class="pics"><img class="ph" loading="lazy" src="img/cores.jpg" width="780" height="1600" alt="Painel de cores da página e do texto"><img class="ph" loading="lazy" src="img/voz.jpg" width="780" height="1600" alt="Livro em leitura por voz, com a frase atual marcada"></div></div>
+<div class="feat"><div class="txt"><h2>Um plano para terminar</h2><p>Escolha os dias da semana, o horário do lembrete e quanto ler: uma porcentagem por dia ou uma data para acabar.</p>
+<ul><li>Meta em % e em páginas, com previsão de término</li><li>Dia perdido pode somar na próxima leitura</li><li>Sem lembrete quando a meta do dia já foi cumprida</li></ul></div>
+<img class="ph" loading="lazy" style="max-width:330px;margin:auto" src="img/plano.jpg" width="780" height="1600" alt="Criação de um plano de leitura com dias, horário e porcentagem"></div>
+</div></section>
+
+<section class="dark"><div class="w"><h2>Como instalar</h2>
+<ol class="steps"><li><h3>Baixe o APK</h3><p>Abra esta página no celular e toque em Baixar.</p></li><li><h3>Autorize a instalação</h3><p>O app não está na Play Store. O Android pede permissão para instalar deste navegador e pode mostrar um alerta.</p></li><li><h3>Adicione suas leituras</h3><p>Toque em Adicionar e escolha uma pasta ou arquivos. O original não é alterado.</p></li></ol>
+<p style="margin-top:44px"><a class="get" style="background:var(--y);color:var(--ink)" href="ComicsFree.apk" download>Baixar APK 2.2.0</a></p>
+<p style="margin-top:32px;font-size:16px">SHA-256 do arquivo, para conferência:</p><p class="sha">c07a1fa7020e4940a941190eef77d1780c9767f9dd09d78fb8006e81f881fde9</p></div></section>
+
+<section><div class="w two"><div><h2>Seus arquivos ficam com você</h2><p>A biblioteca, as notas e o progresso ficam só no aparelho. Não há conta, anúncio nem rastreamento.</p><p>A internet é usada em dois casos, quando você pede: a consulta ao Wikcionário e a tradução, que envia o trecho ao serviço MyMemory.</p></div>
+<div><h2>O que ainda não faz</h2><p>Não abre arquivos com DRM, CBR com senha, CB7 nem PDF. Não sincroniza entre aparelhos.</p><p>Desinstalar o app apaga a biblioteca e as notas. Exporte as notas antes.</p><p>O app não traz nem oferece obras: você usa os seus próprios arquivos.</p></div></div></section>
+
+<footer><div class="w"><p><a href="https://github.com/tadashijr/comics-free">Código no GitHub</a>. Componentes de terceiros e licenças em <a href="https://github.com/tadashijr/comics-free/blob/main/LICENCAS.md">LICENCAS.md</a>.</p>
+<p>Imagens de demonstração: <a href="https://www.peppercarrot.com">Pepper&amp;Carrot</a>, de David Revoy, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br">CC BY 4.0</a>, exibidas no app sem os textos. Trecho de Dom Casmurro, de Machado de Assis, em domínio público.</p></div></footer>
+</body></html>
