@@ -4,7 +4,7 @@
 
 Leitor Android offline de CBR, CBZ, pastas de imagens, EPUB e MOBI/AZW3 (sem DRM). Pacote `app.comicsfree.reader`, Android 8.0+.
 
-Versão 2: leitura quadro a quadro (`panels.ts`), voz do Android (`speech.ts`), tradução de trechos (`translate.ts`) e agrupamento de séries (`series.ts`).
+Inclui leitura quadro a quadro (`panels.ts`), voz do Android (`speech.ts`), tradução de trechos (`translate.ts`), agrupamento de séries (`series.ts`) e plano de leitura com lembretes (`plan.ts`).
 
 ## Estrutura
 
