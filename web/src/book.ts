@@ -28,7 +28,7 @@ export const toMarkdown = (it: Item, notes: Note[]) => {
     return o
 }
 
-export const openBookReader = (it: Item, el: HTMLElement, exit: () => void): Reader => {
+export const openBookReader = (it: Item, el: HTMLElement, exit: () => void, swap?: () => void): Reader => {
     const P = db.prefs
     let notes = notesOf(it.id), view: any, dead = false, loc: any = {}, sel: { range: Range; index: number; text: string } | null = null, hit = false
     let voice: ReturnType<typeof openSpeech> | null = null
@@ -36,7 +36,7 @@ export const openBookReader = (it: Item, el: HTMLElement, exit: () => void): Rea
     el.className = 'off'
     el.innerHTML = `<div class="book"></div><div class="spin"><p>Abrindo ${esc(it.title)}…</p></div>
       <div class="chrome t"><button aria-label="Voltar" data-a="x">${icon('back')}</button><h1>${esc(it.title)}</h1>
-        <button aria-label="Ouvir" data-a="hear">${icon('voice')}</button><button aria-label="Buscar no livro" data-a="find">${icon('find')}</button><button aria-label="Sumário" data-a="toc">${icon('toc')}</button>
+        ${swap ? `<button aria-label="Ver páginas do PDF" data-a="pages">${icon('page')}</button>` : ''}<button aria-label="Ouvir" data-a="hear">${icon('voice')}</button><button aria-label="Buscar no livro" data-a="find">${icon('find')}</button><button aria-label="Sumário" data-a="toc">${icon('toc')}</button>
         <button aria-label="Destaques e notas" data-a="notes">${icon('note')}</button><button aria-label="Formatação" data-a="set">${icon('type')}</button></div>
       <div class="chrome b"><input type="range" min="0" max="1000" aria-label="Posição no livro"><div class="pos"><span></span><span></span></div></div>
       <div class="sel" hidden><div class="r">${dots('')}<button data-s="note">Nota</button></div><div class="r"><button data-s="def">Dicionário</button><button data-s="tr">Traduzir</button><button data-s="hear">Ouvir</button><button data-s="copy">Copiar</button><button data-s="x" aria-label="Cancelar">${icon('x')}</button></div></div>`
@@ -56,6 +56,12 @@ export const openBookReader = (it: Item, el: HTMLElement, exit: () => void): Rea
     const chrome = (on?: boolean) => {
         const off = on === undefined ? !el.classList.contains('off') : !on
         el.classList.toggle('off', off); bars(colors().around, 'hide')
+    }
+    /** Página do PDF no topo da tela: a última marca antes do trecho visível. */
+    const pageAt = (d: any) => {
+        const r: Range | undefined = d.range, doc = r?.startContainer?.ownerDocument; let p = it.pos?.page ?? 0
+        if (r && doc) { const m = [...doc.querySelectorAll('span[id^=p]')]; if (m[0]) p = +m[0].id.slice(1) - 1; for (const s of m) { if (r.comparePoint(s, 0) > 0) break; p = +s.id.slice(1) - 1 } }
+        return p
     }
     const turn = (d: number) => view && (d > 0 ? view.next() : view.prev())
 
@@ -182,9 +188,9 @@ export const openBookReader = (it: Item, el: HTMLElement, exit: () => void): Rea
         view = v
         v.addEventListener('load', onLoad)
         v.addEventListener('relocate', ({ detail: d }: any) => {
-            loc = d; it.pos = d.cfi; it.progress = Math.min(1, d.fraction ?? 0); track(it); save()
+            loc = d; it.pos = swap ? { cfi: d.cfi, page: pageAt(d) } : d.cfi; it.progress = Math.min(1, d.fraction ?? 0); track(it); save()
             range.value = String(Math.round(it.progress * 1000))
-            pl.textContent = d.tocItem?.label?.trim() ?? ''; pr.textContent = Math.round(it.progress * 100) + '%' + planTag(it)
+            pl.textContent = (swap ? `Página ${it.pos.page + 1} de ${it.pages}. ` : '') + (d.tocItem?.label?.trim() ?? ''); pr.textContent = Math.round(it.progress * 100) + '%' + planTag(it)
         })
         v.addEventListener('create-overlay', ({ detail: { index } }: any) => { for (const n of notes) if (v.resolveNavigation(n.cfi)?.index === index) draw(n) })
         v.addEventListener('draw-annotation', ({ detail: { draw: d, annotation: a } }: any) => d(Overlayer.highlight, { color: a.color }))
@@ -192,14 +198,14 @@ export const openBookReader = (it: Item, el: HTMLElement, exit: () => void): Rea
         v.addEventListener('external-link', (e: any) => { e.preventDefault(); call('ui.copy', e.detail.href); toast('Link copiado: ' + e.detail.href) })
         voice = openSpeech(v, el, bookLang)
         style()
-        await v.init({ lastLocation: it.pos, showTextStart: false })
+        await v.init({ lastLocation: swap ? it.pos?.cfi ?? `#p${(it.pos?.page ?? 0) + 1}` : it.pos, showTextStart: false })
         $('.spin', el)?.remove(); chrome(false)
     })().catch(fail)
 
     style()
     range.oninput = () => pr.textContent = Math.round(range.value / 10) + '%'
     range.onchange = () => view?.goToFraction(range.value / 1000)
-    const acts: any = { x: exit, find, hear: () => { chrome(false); voice!.active() ? voice!.stop() : voice!.start() }, toc, notes: listNotes, set: settings }
+    const acts: any = { x: exit, pages: () => swap?.(), find, hear: () => { chrome(false); voice!.active() ? voice!.stop() : voice!.start() }, toc, notes: listNotes, set: settings }
     el.querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.onclick = () => (b.dataset.a === 'x' || view) && acts[b.dataset.a!]())
     return {
         turn, key: k => k === 'ArrowRight' ? view?.goRight() : view?.goLeft(),

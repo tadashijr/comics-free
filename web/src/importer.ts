@@ -1,10 +1,11 @@
 import { call, b64 } from './native'
 import { db, save, flush, type Item } from './store'
 import { makeBook } from 'foliate-js/view.js'
+import { pdf } from './pdfkit'
 
 const text = (v: any): string => !v ? '' : typeof v === 'string' ? v : Array.isArray(v) ? v.map(text).filter(Boolean).join(', ')
     : v.name ? text(v.name) : String(Object.values(v)[0] ?? '')
-const clean = (n: string) => n.replace(/\.(cb[rz]|zip|rar|epub|mobi|azw3?|prc)$/i, '').replace(/_/g, ' ').trim()
+const clean = (n: string) => n.replace(/\.(cb[rz]|zip|rar|epub|mobi|azw3?|prc|pdf)$/i, '').replace(/_/g, ' ').trim()
 
 const convertRar = async (id: string, progress: (t: string) => void) => {
     const [data, wasm] = await Promise.all(['/file/' + id, 'unrar.wasm'].map(async u => {
@@ -44,7 +45,8 @@ const thumb = async (src: Blob): Promise<string | null> => {
     } catch (e) { console.warn('capa', e); return null }
 }
 
-export const openBook = async (it: { id: string; name: string }) => {
+export const openBook = async (it: { id: string; name: string; kind?: string; title?: string }) => {
+    if (it.kind === 'pdf') return (await pdf(it)).book(it.title ?? '')
     const r = await fetch('/file/' + it.id)
     if (!r.ok) throw new Error('Arquivo não encontrado.')
     return makeBook(new File([await r.blob()], 'livro'))
@@ -72,6 +74,14 @@ export const ingest = async (p: { id: string; name: string; size?: number }, pro
                 if (v('Manga') === 'YesAndRightToLeft') it.set.rtl = true
             }
             img = await (await fetch(`/page/${p.id}/0`)).blob()
+        } else if (info.kind === 'pdf') {
+            it.kind = 'pdf'; it.fmt = 'PDF'
+            const d = await pdf(p)
+            try {
+                it.pages = d.n; it.author = d.author
+                const im = await d.image(0, 360)
+                if (im && !im.dataset.bad) { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d')!.drawImage(im, 0, 0); img = await new Promise(r => c.toBlob(r, 'image/jpeg', .9)) }
+            } finally { d.close() }
         } else {
             it.kind = 'book'
             it.fmt = info.kind === 'epub' ? 'EPUB' : /\.azw3?$/i.test(p.name) ? 'AZW3' : 'MOBI'

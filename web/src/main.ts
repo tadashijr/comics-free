@@ -4,6 +4,7 @@ import { db, save, flush, remove, type Item } from './store'
 import { ingest } from './importer'
 import { openComic } from './comic'
 import { openBookReader } from './book'
+import { pdf, type Pdf } from './pdfkit'
 import { advance, allPlans, editPlan, notifyResult, startDay, sync, todayHtml } from './plan'
 import { norm, seriesOf } from './series'
 
@@ -54,7 +55,7 @@ const render = () => {
         const q = query, fl = filter; query = ''; filter = 'Todos'; grid(); query = q; filter = fl; return
     }
     const last = db.items.filter(i => i.opened && i.progress < .995).sort((a, b) => b.opened - a.opened)[0]
-    const chips = ['Todos', 'CBR', 'CBZ', 'EPUB', 'MOBI']
+    const chips = ['Todos', 'CBR', 'CBZ', 'EPUB', 'MOBI', 'PDF']
     lib.innerHTML = `<header class="top"><h1 class="brand">Comics<b>Free</b></h1>${db.items.length ? `<button class="icon" data-a="plans" aria-label="Plano de leitura">${icon('cal')}</button>` : ''}<button class="icon" data-a="prefs" aria-label="Ajustes do app">${icon('gear')}</button></header>` + (db.items.length ? `
       <input class="search" type="search" placeholder="Buscar título ou autor" aria-label="Buscar na biblioteca" value="${esc(query)}">
       <div class="chips">${chips.map(c => `<button data-f="${c}" aria-pressed="${c === filter}">${c}</button>`).join('')}</div>
@@ -62,7 +63,7 @@ const render = () => {
       ${last ? `<button class="now" data-o="${last.id}">${cover(last)}<span><small>Continuar lendo</small><strong>${esc(seriesOf(last)?.series ?? last.title)}</strong><small>${seriesOf(last)?.num != null ? `Edição ${seriesOf(last)!.num}, ` : ''}${status(last)}</small></span></button>` : ''}
       <div class="row"><h2>Biblioteca</h2><select aria-label="Ordenar por">${[['opened', 'Recentes'], ['added', 'Adicionados'], ['title', 'Título']].map(([v, t]) => `<option value="${v}"${db.prefs.sort === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="grid"></div><p class="none-found opt" hidden>Nenhum item com esse filtro.</p><button class="cta fab" data-a="add">${icon('plus')}Adicionar</button>`
-        : `<div class="empty"><h2>Sua estante está vazia</h2><p>Adicione quadrinhos em CBR, CBZ ou pastas de imagens e livros em EPUB ou MOBI. Os arquivos são copiados para o app e ficam só neste aparelho.</p><button class="cta" data-a="add">${icon('plus')}Adicionar</button></div>`)
+        : `<div class="empty"><h2>Sua estante está vazia</h2><p>Adicione quadrinhos em CBR, CBZ ou pastas de imagens e livros em EPUB, MOBI ou PDF. Os arquivos são copiados para o app e ficam só neste aparelho.</p><button class="cta" data-a="add">${icon('plus')}Adicionar</button></div>`)
     if (!db.items.length) return
     $('.search', lib).oninput = (e: any) => { query = e.target.value; grid() }
     $('.row select', lib).onchange = (e: any) => { db.prefs.sort = e.target.value; save(); grid() }
@@ -87,7 +88,23 @@ const open = (id: string) => {
     closeSheet(); startDay(it); it.opened = Date.now(); save()
     rd.hidden = false; lib.inert = true; call('ui.reading', '1')
     cur = it
-    reader = (it.kind === 'comic' ? openComic : openBookReader)(it, rd, exit)
+    if (it.kind === 'pdf') openPdfReader(it)
+    else reader = (it.kind === 'comic' ? openComic : openBookReader)(it, rd, exit)
+}
+/** PDF abre em páginas ou em modo texto; os botões do leitor alternam sem perder o ponto. */
+const openPdfReader = (it: Item) => {
+    const swap = async () => {
+        const to = !it.set.text
+        if (to) { toast('Preparando o texto…'); const ok = await (doc as Pdf).hasText().catch(() => false); if (reader !== mine) return; toast(''); if (!ok) { toast('Este PDF é só imagem, sem texto para reorganizar.'); return } }
+        closeSheet(); it.set.text = to; if (to && it.pos) delete it.pos.cfi; save(); reader?.close(); openPdfReader(it)
+    }
+    let doc: Pdf | null = null, mine: Reader
+    if (it.set.text) { reader = mine = openBookReader(it, rd, exit, swap); return }
+    let dead = false
+    rd.className = ''; rd.style.cssText = '--rbg:#000;--rfg:#fff'; bars('#000000', 'hide'); rd.innerHTML = `<div class="spin"><p>Abrindo ${esc(it.title)}…</p></div>`
+    const wait: Reader = reader = { turn: () => { }, key: () => { }, close: () => { dead = true; rd.innerHTML = '' } }
+    pdf(it).then(d => { if (dead || reader !== wait) return d.close(); doc = d; reader = mine = openComic(it, rd, exit, d, swap) })
+        .catch(e => { console.error(e); if (dead) return; $('.spin', rd).innerHTML = `<p>${esc(e.message)}</p><button class="cta">Voltar à biblioteca</button>`; $('.spin .cta', rd).onclick = exit })
 }
 const exit = () => {
     if (!reader) return
@@ -127,7 +144,7 @@ const prefs = () => {
         + seg('Agrupar edições da mesma série', 'group', db.prefs.group, [['true', 'Sim'], ['false', 'Não']])
         + `<div class="opt"><span>Dicionários offline</span>${ds.map(d => `<div class="row" style="margin:0"><p>${esc(d.name)}<br><small>${esc(d.words)} verbetes</small></p><button class="icon danger" data-d="${d.id}" aria-label="Remover ${esc(d.name)}">${icon('del')}</button></div>`).join('') || '<p>Nenhum instalado. Sem dicionário offline, a consulta usa o Wikcionário pela internet.</p>'}
         <div class="btns"><button data-add>Adicionar dicionário (.zip StarDict)</button></div></div>
-        <div class="opt"><span>Sobre</span><p>Comics Free 2.2.0. Usa foliate-js (MIT), zip.js (BSD-3), fflate (MIT) e node-unrar-js (MIT, com código UnRAR) e as fontes Literata, Merriweather, Lora, Bitter, Inter, Atkinson Hyperlegible, OpenDyslexic e JetBrains Mono (OFL 1.1).</p></div>`)
+        <div class="opt"><span>Sobre</span><p>Comics Free 2.3.0. Usa foliate-js (MIT), pdf.js (Apache 2.0), zip.js (BSD-3), fflate (MIT) e node-unrar-js (MIT, com código UnRAR) e as fontes Literata, Merriweather, Lora, Bitter, Inter, Atkinson Hyperlegible, OpenDyslexic e JetBrains Mono (OFL 1.1).</p></div>`)
     bindSeg(b, (k, v) => { if (k === 'group') { db.prefs.group = v === 'true'; save(); render() } else { db.prefs.theme = v; save(); theme() } })
     $('[data-add]', b).onclick = () => { closeSheet(); call('ui.pick') }
     b.querySelectorAll<HTMLElement>('[data-d]').forEach(x => x.onclick = () => { call('dictDelete', x.dataset.d); prefs() })
@@ -148,7 +165,7 @@ const found = () => {
     toast('')
     if (!r.files.length) {
         const o = Object.entries(r.other).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} (${n})`).join(', ')
-        sheet('Nenhum arquivo compatível', `<p>${r.error ? esc(r.error) : 'Não há CBR, CBZ, EPUB, MOBI, AZW3 nem pastas de imagens nessa pasta nem nas subpastas.'}</p><p class="opt">${o ? 'Outros tipos encontrados: ' + esc(o) + '.' : 'A pasta apareceu vazia para o app.'}</p><div class="btns"><button class="pri">Tentar de outro jeito</button></div>`)
+        sheet('Nenhum arquivo compatível', `<p>${r.error ? esc(r.error) : 'Não há CBR, CBZ, EPUB, MOBI, AZW3, PDF nem pastas de imagens nessa pasta nem nas subpastas.'}</p><p class="opt">${o ? 'Outros tipos encontrados: ' + esc(o) + '.' : 'A pasta apareceu vazia para o app.'}</p><div class="btns"><button class="pri">Tentar de outro jeito</button></div>`)
         $('#sheet .pri').onclick = add
         return
     }

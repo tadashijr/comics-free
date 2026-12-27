@@ -37,7 +37,7 @@ await t('pasta REAL: acha em subpastas, importa e abre a página', async () => {
     const R = `${OUT}/pasta`; fs.rmSync(R, { recursive: true, force: true })
     for (const d of ['HQs/Série Á/vol 1', 'Livros', 'vazia', '.oculta']) fs.mkdirSync(`${R}/${d}`, { recursive: true })
     const cp = (a, b) => fs.copyFileSync(`${FX}/${a}`, `${R}/${b}`)
-    cp('quadrinho.cbr', 'HQs/Série Á/vol 1/Edição #1 (2020) & cia.CBR'); cp('manga.cbz', 'HQs/manga.cbz'); cp('livro.epub', 'Livros/livro.epub'); cp('livro.mobi', 'raiz.mobi'); cp('livro.azw3', '.oculta/x.azw3'); fs.writeFileSync(`${R}/leia.pdf`, 'x'); fs.writeFileSync(`${R}/bloqueada`, 'x')
+    cp('quadrinho.cbr', 'HQs/Série Á/vol 1/Edição #1 (2020) & cia.CBR'); cp('manga.cbz', 'HQs/manga.cbz'); cp('livro.epub', 'Livros/livro.epub'); cp('livro.mobi', 'raiz.mobi'); cp('livro.azw3', '.oculta/x.azw3'); fs.writeFileSync(`${R}/leia.doc`, 'x'); fs.writeFileSync(`${R}/bloqueada`, 'x')
     await fetch(`${B}/__scan?${encodeURIComponent(R)}`); await pg.evaluate(() => appFound()); await shot('22-pasta-real')
     eq(await pg.locator('.files label').count(), 4); if (!/bloqueada/.test(await pg.locator('#sheet').innerText())) throw Error('não avisou da pasta ilegível')
     await pg.locator('[data-go]').tap(); const idx = await pg.evaluate(() => uiLog.at(-1)[1]); await fetch(`${B}/__take?${idx}`); await pg.evaluate(async () => { await appImported() })
@@ -222,6 +222,39 @@ await t('plano: ao concluir a edição, segue para a próxima', async () => {
     eq((await lib()).slice(6).map(i => [i.series ?? i.title.slice(-9), !!i.plan]), [['01 (2024)', false], ['02 (2024)', true]].map(x => x)); 
     for (const i of (await lib()).slice(6)) await pg.evaluate(id => Native.call('delete', id, '', ''), i.id)
     await pg.evaluate(() => { const l = JSON.parse(Native.call('get', 'library', '', '')); l.items = l.items.slice(0, 6); Native.call('put', 'library', JSON.stringify(l), '') }); await pg.clock.setFixedTime(new Date()); await pg.goto('about:blank'); await pg.goto(B)
+})
+const setT = async v => { await chrome(true); await pg.locator('#reader [data-a=set]').tap(); for (const x of v) await pg.locator(`#sheet ${x}`).tap(); await wait(200); await back(); await wait(300) }
+const lido = () => pg.waitForSelector('.spin', { state: 'detached', timeout: 20000 })
+await t('PDF: importa com capa e páginas; recusa senha e corrompido', async () => {
+    await imp('livro.pdf', 'colunas.pdf', 'digitalizado.pdf'); const l = (await lib()).filter(i => i.fmt === 'PDF'); eq(l.map(i => [i.title, i.kind, i.cover, i.pages > 0]), [['livro', 'pdf', true, true], ['colunas', 'pdf', true, true], ['digitalizado', 'pdf', true, true]])
+    for (const [f, m] of [['senha.pdf', /senha/], ['cortado.pdf', /corrompido/]]) { await imp(f); const x = await pg.locator('#sheet').innerText(); if (!m.test(x)) throw Error(x); await back() }
+    errs.length = 0; await pg.locator('[data-f=PDF]').tap(); eq(await pg.locator('.item').count(), 3); await shot('70-estante-pdf'); await pg.locator('[data-f=Todos]').tap(); return l.map(i => i.pages).join('/') + ' páginas'
+})
+await t('PDF em páginas: rolagem, nitidez, sumário, busca, duplo e invertido', async () => {
+    await openIt('livro'); await lido(); await wait(3200); const im = await pg.locator('.strip img').first().evaluate(i => [i.naturalWidth, i.clientWidth]); if (im[0] < 1100) throw Error('baixa resolução ' + im); if (await pg.locator('.strip img').count() > 8) throw Error('imagens demais'); await shot('71-paginas')
+    await chrome(true); await pg.locator('#reader [data-a=toc]').tap(); await pg.locator('#sheet .li').first().waitFor(); eq(await pg.locator('#sheet .li').count(), 6); await pg.locator('#sheet .li').nth(3).tap(); await wait(900); const alvo = +(await pos()).match(/Página (\d+)/)[1]
+    await chrome(true); await pg.locator('#reader [data-a=find]').tap(); await pg.fill('#sheet input', 'capitulo 4'); await pg.locator('#sheet input').press('Enter'); await wait(1500); eq(await pg.locator('#sheet .li').count(), 1); eq(+(await pg.locator('#sheet .li small').innerText()).match(/\d+/)[0], alvo); await pg.locator('#sheet .li').tap(); await wait(500)
+    await setT(['[data-v=single]', '[data-k=night] [data-v=true]']); await wait(900); if (!/invert/.test(await pg.locator('.stage img').evaluate(i => getComputedStyle(i).filter))) throw Error('invertido'); await chrome(false); await tap(380); await wait(500); eq(+(await pos()).match(/Página (\d+)/)[1], alvo + 1); await shot('72-invertido')
+    await setT(['[data-k=night] [data-v=false]']); return `capítulo 4 na página ${alvo}, imagem de ${im[0]} px`
+})
+await t('PDF em modo texto: mesmo ponto, parágrafos inteiros, sem cabeçalho nem hífen', async () => {
+    const p0 = +(await pos()).match(/Página (\d+)/)[1]; await chrome(true); await pg.locator('#reader [data-a=text]').tap(); await wait(1500); await lido(); await wait(900); const p1 = +(await pos()).match(/Página (\d+)/)[1]; if (Math.abs(p1 - p0) > 1) throw Error(`${p0} → ${p1}`); await shot('73-texto')
+    const bad = [], ps = []; const n = await pg.evaluate(() => document.querySelector('foliate-view').book.sections.length)
+    for (let i = 0; i < n; i++) ps.push(...await pg.evaluate(async i => [...(await document.querySelector('foliate-view').book.sections[i].createDocument()).querySelectorAll('p,h2')].map(p => [p.tagName, p.textContent]), i))
+    if (ps.some(x => /LIVRO DO PORTO/.test(x[1]))) bad.push('cabeçalho'); if (ps.some(x => /\p{L}[-\u00ad\u2010] ?\p{Ll}/u.test(x[1]))) bad.push('hífen'); if (ps.some(x => /^\d+$/.test(x[1]))) bad.push('número de página')
+    const full = ps.filter(x => /^Marca \d+\.\d+\./.test(x[1])), ok = full.filter(x => { const m = x[1].match(/^Marca (\d+\.\d+)\./)[1]; return x[1].endsWith(`Fim ${m}.`) }).length; eq(ps.filter(x => x[0] === 'H2').map(x => x[1]), [1, 2, 3, 4, 5, 6].map(i => 'Capítulo ' + i)); if (bad.length || full.length !== 96 || ok < 93) throw Error(`${bad} ${ok}/${full.length} ` + full.filter(x => !/Fim [\d.]+$/.test(x[1])).map(x => x[1].slice(0, 12) + '…' + x[1].slice(-40)).join(' | '))
+    return `página ${p0} → ${p1}, ${ok} de 96 parágrafos inteiros`
+})
+await t('PDF em modo texto: formatação, nota, voz, sumário e volta às páginas', async () => {
+    await chrome(true); await pg.locator('#reader [data-a=toc]').tap(); await pg.locator('#sheet .li', { hasText: 'Capítulo 2' }).tap(); await wait(800); eq(await select('Marca 2.1'), true); await wait(500); await pg.locator('[data-s=note]').tap(); await pg.fill('#sheet textarea', 'nota pdf'); await pg.locator('[data-x=ok]').tap()
+    await pg.evaluate(() => { uiLog = [] }); await chrome(true); await pg.locator('#reader [data-a=hear]').tap(); await wait(400); eq(await pg.evaluate(() => uiLog.find(x => x[0] === 'ui.speak')?.[1]), 'Capítulo 2'); await back()
+    const p = +(await pos()).match(/Página (\d+)/)[1]; await chrome(true); await pg.locator('#reader [data-a=pages]').tap(); await wait(400); await lido().catch(() => { }); await wait(1200); eq(+(await pos()).match(/Página (\d+)/)[1], p); await chrome(true); await pg.locator('#reader [data-a=text]').tap(); await wait(1500); await lido(); await wait(500); await chrome(true); await pg.locator('#reader [data-a=notes]').tap(); if (!/Marca 2\.1[^]*nota pdf/.test(await pg.locator('#sheet').innerText())) throw Error('nota'); await back(); await back()
+    await openIt('livro'); await wait(1500); await lido(); eq(await pg.locator('foliate-view').count(), 1); await back(); return 'página ' + p
+})
+await t('PDF em duas colunas mantém a ordem; digitalizado avisa que não tem texto', async () => {
+    await openIt('colunas'); await lido(); await wait(800); await chrome(true); await pg.locator('#reader [data-a=text]').tap(); await wait(1200); await lido(); await wait(400); const x = await pg.evaluate(async () => (await document.querySelector('foliate-view').book.sections[0].createDocument()).body.textContent); eq([...x.matchAll(/Início (\d+)/g)].map(m => +m[1]), Array.from({ length: 20 }, (_, i) => i + 1)); await back()
+    await openIt('digitalizado'); await lido(); await wait(1500); await chrome(true); await pg.locator('#reader [data-a=text]').tap(); await wait(900); if (!/só imagem/.test(await pg.locator('#toast').innerText())) throw Error(await pg.locator('#toast').innerText()); await back()
+    await pg.evaluate(() => { const l = JSON.parse(Native.call('get', 'library', '', '')); l.items = l.items.filter(i => i.fmt !== 'PDF'); Native.call('put', 'library', JSON.stringify(l), '') }); await pg.goto('about:blank'); await pg.goto(B)
 })
 await t('séries: agrupa, ordena 1, 2, 3, 10, volta e edita', async () => {
     await imp(...[10, 1, 3, 2].map(n => `Heróis - Mundo - ${String(n).padStart(2, '0')} (2024).cbz`)); await wait(300); eq(await pg.locator('.stack').count(), 1); await shot('35-series'); await pg.locator('.stack .open').tap(); eq(await pg.locator('.item .num').allInnerTexts(), ['1', '2', '3', '10']); await shot('36-serie')

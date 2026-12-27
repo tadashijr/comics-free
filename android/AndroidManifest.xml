@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.comicsfree.reader"
-    android:versionCode="8" android:versionName="2.2.0">
+    android:versionCode="9" android:versionName="2.3.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
   <!-- Usada só pelo Wikcionário e pela tradução de trechos -->
@@ -23,6 +23,7 @@
         <action android:name="android.intent.action.SEND_MULTIPLE"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <data android:mimeType="application/epub+zip"/>
+        <data android:mimeType="application/pdf"/>
         <data android:mimeType="application/x-mobipocket-ebook"/>
         <data android:mimeType="application/vnd.amazon.ebook"/>
         <data android:mimeType="application/vnd.amazon.mobi8-ebook"/>

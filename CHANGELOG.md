@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 2.3.0 (26/12/2026)
+- Leitura de PDF em páginas: contínua, única, dupla ou quadro a quadro, com sumário, busca e cores invertidas.
+- Modo texto para PDF: junta os parágrafos, remove cabeçalhos repetidos e usa fontes, cores, voz, dicionário, destaques e notas.
+- PDFs grandes são lidos por partes, sem carregar o arquivo inteiro na memória.
+
 ## 2.2.0 (26/12/2026)
 - Plano de leitura: dias da semana, horário, lembrete e meta por % diária ou data final.
 - Bloco "Leitura de hoje" na estante e progresso da meta no leitor.

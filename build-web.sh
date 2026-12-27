@@ -11,3 +11,7 @@ for p in literata:literata merriweather:merriweather lora:lora bitter:bitter int
   for s in normal italic; do cp $V/${p%%:*}/files/${p%%:*}-latin-wght-$s.woff2 build/web/fonts/${p#*:}-$s.woff2; done
 done
 for w in 400 700; do for s in normal italic; do cp node_modules/@fontsource/opendyslexic/files/opendyslexic-latin-$w-$s.woff2 build/web/fonts/opendyslexic-$w-$s.woff2; done; done
+# leitor de PDF, em arquivos separados para não pesar na abertura do app
+npx esbuild web/src/pdf.ts --bundle --format=iife --target=chrome110 --minify --legal-comments=none --outfile=build/web/pdf.js --log-level=error
+npx esbuild node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs --bundle --format=iife --target=chrome110 --minify --legal-comments=none --outfile=build/web/pdf.worker.js --log-level=error
+mkdir -p build/web/pdf; J=node_modules/pdfjs-dist; cp -r $J/cmaps build/web/pdf/cmaps; cp -r $J/standard_fonts build/web/pdf/fonts; mkdir build/web/pdf/wasm; cp $J/wasm/openjpeg.wasm $J/wasm/jbig2.wasm $J/wasm/qcms_bg.wasm build/web/pdf/wasm/

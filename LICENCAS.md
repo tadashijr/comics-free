@@ -152,3 +152,8 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+## pdf.js (pdfjs-dist)
+Apache License 2.0, Mozilla. https://github.com/mozilla/pdf.js
+
+Inclui OpenJPEG (BSD-2-Clause), JBIG2 do PDFium (BSD-3-Clause), qcms (MIT), mapas de caracteres da Adobe (BSD-3-Clause) e fontes Foxit e Liberation (textos em `node_modules/pdfjs-dist`).

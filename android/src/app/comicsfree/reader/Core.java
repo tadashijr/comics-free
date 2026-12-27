@@ -119,7 +119,7 @@ public class Core {
                 int dot = e.name.lastIndexOf('.');
                 String x = dot < 0 ? "sem extensão" : e.name.substring(dot + 1).toLowerCase(Locale.ROOT);
                 if (isPage(e.name)) { imgs.ids.add(e.id); imgs.names.add(e.name); imgs.size += e.size; continue; }
-                if (!x.matches("cbr|cbz|epub|mobi|azw|azw3|prc|zip|rar")) { Integer k = other.get(x); other.put(x, k == null ? 1 : k + 1); continue; }
+                if (!x.matches("cbr|cbz|epub|mobi|azw|azw3|prc|pdf|zip|rar")) { Integer k = other.get(x); other.put(x, k == null ? 1 : k + 1); continue; }
                 files.add("{\"i\":" + ids.size() + ",\"name\":" + q(e.name) + ",\"dir\":" + q(d[1]) + ",\"size\":" + e.size + "}");
                 Pick p = new Pick(); p.name = e.name; p.ids.add(e.id); ids.add(p);
             }
@@ -198,6 +198,15 @@ public class Core {
     public Res open(String path) throws IOException {
         String[] p = path.split("/");
         if (p.length == 3 && p[1].equals("file")) return file(new File(books, id(p[2])), "application/octet-stream");
+        if (p.length == 5 && p[1].equals("range")) { // trecho do arquivo, para o leitor de PDF
+            RandomAccessFile r = new RandomAccessFile(new File(books, id(p[2])), "r");
+            try {
+                long a = Long.parseLong(p[3]), b = Math.min(Long.parseLong(p[4]), r.length());
+                if (a < 0 || b < a || b - a > 64 << 20) return null;
+                byte[] d = new byte[(int) (b - a)]; r.seek(a); r.readFully(d);
+                return new Res(new ByteArrayInputStream(d), "application/octet-stream", d.length);
+            } finally { r.close(); }
+        }
         if (p.length == 3 && p[1].equals("cover")) return file(new File(covers, id(p[2])), "image/jpeg");
         if (p.length == 4 && p[1].equals("page")) {
             List<String> names = pages(id(p[2]));
@@ -221,10 +230,10 @@ public class Core {
         in.close();
         String s = new String(h, "ISO-8859-1");
         if (s.startsWith("Rar!\u001a\u0007")) return "{\"kind\":\"rar\"}";
-        if (s.startsWith("%PDF")) return bad("PDF não é suportado nesta versão.");
+        if (s.contains("%PDF-")) return "{\"kind\":\"pdf\",\"size\":" + f.length() + "}";
         if (s.startsWith("7z\u00bc\u00af")) return bad("CB7 (7-Zip) não é suportado nesta versão.");
         if (s.startsWith("BOOKMOBI", 60)) return mobiDrm(f, h) ? bad("Livro protegido por DRM. O Comics Free só abre arquivos sem proteção.") : "{\"kind\":\"mobi\"}";
-        if (!s.startsWith("PK")) return bad("Formato não reconhecido. Use CBR, CBZ, EPUB ou MOBI.");
+        if (!s.startsWith("PK")) return bad("Formato não reconhecido. Use CBR, CBZ, EPUB, MOBI ou PDF.");
         ZipFile z;
         try { z = zip(id); } catch (IOException e) { return bad("Arquivo corrompido ou incompleto."); }
         if (z.getEntry("META-INF/container.xml") != null) {

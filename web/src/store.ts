@@ -1,9 +1,9 @@
 import { get, put, call } from './native'
-export type Kind = 'comic' | 'book'
+export type Kind = 'comic' | 'book' | 'pdf'
 export interface Item {
     id: string; name: string; size?: number; title: string; author: string; kind: Kind; fmt: string
     added: number; opened: number; progress: number; pos: any; pages?: number; cover: boolean
-    set: { mode?: string; rtl?: boolean; lang?: string }
+    set: { mode?: string; rtl?: boolean; lang?: string; text?: boolean /* PDF em modo texto */ }
     plan?: Plan; day?: { d: string; p: number; m: number } // dia corrente: progresso no início e máximo atingido
     series?: string; num?: number // ausentes: deduzidos do título
 }

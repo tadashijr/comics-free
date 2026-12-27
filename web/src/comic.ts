@@ -1,13 +1,15 @@
-import { $, esc, icon, sheet, seg, bindSeg, bars } from './ui'
+import { $, esc, icon, sheet, closeSheet, seg, bindSeg, bars } from './ui'
 import { db, save, type Item } from './store'
 import { autoText } from './color'
 import { panelsOf, type Box } from './panels'
 import { planTag, track } from './plan'
+import type { Pdf } from './pdfkit'
 import type { Reader } from './main'
 
-export const openComic = (it: Item, el: HTMLElement, exit: () => void): Reader => {
-    const n = it.pages!, url = (i: number) => `/page/${it.id}/${i}`
-    let mode = it.set.mode ?? db.prefs.mode, rtl = !!it.set.rtl
+/** Com `doc`, as páginas vêm de um PDF; sem ele, das imagens do quadrinho. `swap` alterna para o modo texto. */
+export const openComic = (it: Item, el: HTMLElement, exit: () => void, doc?: Pdf, swap?: () => void): Reader => {
+    const n = doc?.n ?? it.pages!, url = (i: number) => `/page/${it.id}/${i}`, px = innerWidth * devicePixelRatio, modeKey = doc ? 'pdfMode' : 'mode'
+    let mode = it.set.mode ?? db.prefs[modeKey] ?? 'scroll', rtl = !!it.set.rtl
     let cur = Math.min(it.pos?.page ?? 0, n - 1), shown: number[] = [], token = 0
     let s = 1, tx = 0, ty = 0
     let boxes: Box[] = [], at = -1, free = false // quadro atual (-1 é a página inteira); free: o leitor deu zoom à mão
@@ -16,16 +18,16 @@ export const openComic = (it: Item, el: HTMLElement, exit: () => void): Reader =
     let io: IntersectionObserver | null = null
     el.className = 'off'
     const paint = () => { const c = db.prefs.comicBg ?? '#000000'; el.style.cssText = `--rbg:${c};--rfg:${autoText(c)}`; bars(c, 'hide') }
-    el.classList.remove('card'); paint()
+    el.classList.remove('card'); paint(); el.classList.toggle('night', !!doc && !!db.prefs.pdfNight)
     el.innerHTML = `<div class="view"></div>
-      <div class="chrome t"><button aria-label="Voltar" data-a="x">${icon('back')}</button><h1>${esc(it.title)}</h1><button aria-label="Ajustes de leitura" data-a="set">${icon('gear')}</button></div>
+      <div class="chrome t"><button aria-label="Voltar" data-a="x">${icon('back')}</button><h1>${esc(it.title)}</h1>${doc ? `<button aria-label="Modo texto" data-a="text">${icon('text')}</button><button aria-label="Buscar no PDF" data-a="find">${icon('find')}</button><button aria-label="Sumário" data-a="toc">${icon('toc')}</button>` : ''}<button aria-label="Ajustes de leitura" data-a="set">${icon('gear')}</button></div>
       <div class="chrome b"><input type="range" min="1" max="${n}" aria-label="Página"><div class="pos"><span></span><span></span></div></div>`
     const view = $('.view', el), range = $('input', el), [pl, pr] = el.querySelectorAll('.pos span') as any
 
     const load = (i: number) => {
         let p = cache.get(i)
         if (!p) {
-            p = new Promise(ok => {
+            p = doc ? doc.image(i, Math.min(2600, px * 2)) as Promise<HTMLImageElement> : new Promise(ok => {
                 const im = new Image(); im.draggable = false; im.alt = `Página ${i + 1}`
                 im.onload = () => (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => ok(im))
                 im.onerror = () => { im.dataset.bad = '1'; ok(im) }
@@ -162,7 +164,7 @@ export const openComic = (it: Item, el: HTMLElement, exit: () => void): Reader =
     addEventListener('resize', resized)
     const strip = () => {
         shown = []
-        view.innerHTML = `<div class="strip"><div>${Array.from({ length: n }, (_, i) => `<div class="pg" data-i="${i}" style="aspect-ratio:2/3"></div>`).join('')}</div></div>`
+        view.innerHTML = `<div class="strip"><div>${Array.from({ length: n }, (_, i) => `<div class="pg" data-i="${i}" style="aspect-ratio:${doc?.ratio ?? 2 / 3}"></div>`).join('')}</div></div>`
         const st: HTMLElement = $('.strip', view), pgs = [...st.querySelectorAll<HTMLElement>('.pg')]
         let z = 1, lock = true
         // Fora da área visível, troca a imagem por um espaço do mesmo tamanho: memória constante em arquivos longos.
@@ -170,15 +172,18 @@ export const openComic = (it: Item, el: HTMLElement, exit: () => void): Reader =
             const p = e.target as HTMLElement
             if (e.isIntersecting) {
                 if (p.firstChild) return
-                const im = new Image(); im.alt = `Página ${+p.dataset.i! + 1}`; im.src = url(+p.dataset.i!)
-                im.onload = () => {
+                p.dataset.on = '1'
+                const fit = (im: HTMLImageElement) => {
                     const h0 = p.offsetHeight, above = p.offsetTop + h0 <= st.scrollTop
                     p.style.aspectRatio = `${im.naturalWidth}/${im.naturalHeight}`
                     if (lock) pgs[cur].scrollIntoView(); else if (above) st.scrollTop += p.offsetHeight - h0
                 }
-                im.onerror = () => { p.innerHTML = `<p class="miss">Não foi possível abrir a página ${+p.dataset.i! + 1}.</p>` }
+                const bad = () => { p.innerHTML = `<p class="miss">Não foi possível abrir a página ${+p.dataset.i! + 1}.</p>` }
+                if (doc) return void doc.image(+p.dataset.i!, Math.min(2200, px * 1.5), () => !!p.dataset.on && p.isConnected).then(im => { if (!im || !p.dataset.on || p.firstChild) return; im.dataset.bad ? bad() : (p.append(im), fit(im)) })
+                const im = new Image(); im.alt = `Página ${+p.dataset.i! + 1}`; im.src = url(+p.dataset.i!)
+                im.onload = () => fit(im); im.onerror = bad
                 p.append(im)
-            } else p.replaceChildren()
+            } else { delete p.dataset.on; p.replaceChildren() }
         }), { root: st, rootMargin: '150% 0px' })
         st.style.overflowAnchor = 'none'
         pgs[cur].scrollIntoView()
@@ -213,18 +218,42 @@ export const openComic = (it: Item, el: HTMLElement, exit: () => void): Reader =
         const b = sheet('Ajustes de leitura', seg('Páginas', 'mode', mode, [['single', 'Única'], ['double', 'Dupla'], ['scroll', 'Contínua'], ['panel', 'Quadros']])
             + (mode === 'panel' ? seg('Ao virar a página', 'whole', db.prefs.whole, [['true', 'Mostrar inteira'], ['false', 'Ir ao quadro 1']]) + '<p class="hint">Os quadros são reconhecidos automaticamente. Quando não há certeza, a página aparece inteira.</p>' : '')
             + seg('Fundo', 'bg', db.prefs.comicBg ?? '#000000', [['#000000', 'Preto'], ['#2a2f34', 'Grafite'], ['#f4e9d3', 'Sépia'], ['#ffffff', 'Branco']])
-            + seg('Sentido da leitura', 'rtl', rtl, [['false', 'Ocidental'], ['true', 'Mangá']]))
+            + (doc ? seg('Cores da página', 'night', !!db.prefs.pdfNight, [['false', 'Originais'], ['true', 'Invertidas']]) + '<p class="hint">Para mudar a letra, o tamanho e as cores do texto, use o modo texto, no ícone de linhas no topo.</p>' : seg('Sentido da leitura', 'rtl', rtl, [['false', 'Ocidental'], ['true', 'Mangá']])))
         bindSeg(b, (k, v) => {
             if (k === 'bg') { db.prefs.comicBg = v; save(); paint(); return }
-            if (k === 'mode') { const was = mode; mode = it.set.mode = db.prefs.mode = v; if (was !== v && (v === 'panel' || was === 'panel')) setTimeout(settings) }
+            if (k === 'night') { db.prefs.pdfNight = v === 'true'; el.classList.toggle('night', db.prefs.pdfNight); save(); return }
+            if (k === 'mode') { const was = mode; mode = it.set.mode = db.prefs[modeKey] = v; if (was !== v && (v === 'panel' || was === 'panel')) setTimeout(settings) }
             else if (k === 'whole') db.prefs.whole = v === 'true'
             else { rtl = it.set.rtl = v === 'true'; found.clear() }
             save(); layout()
         })
     }
+    const toc = async () => {
+        const l = await doc!.toc(), now = l.reduce((a, o, i) => o.page <= cur ? i : a, -1)
+        const b = sheet('Sumário', l.length ? `<div class="list">${l.map((o, i) => `<button class="li${i === now ? ' on' : ''}" data-i="${i}" style="padding-left:${o.d * 18}px">${esc(o.label)}<small> ${o.page + 1}</small></button>`).join('')}</div>` : '<p>Este PDF não tem sumário.</p>')
+        b.querySelector('.on')?.scrollIntoView({ block: 'center' })
+        b.querySelectorAll<HTMLElement>('.li').forEach(x => x.onclick = () => { closeSheet(); chrome(false); jump(l[+x.dataset.i!].page) })
+    }
+    const find = () => {
+        let run = 0
+        const b = sheet('Buscar no PDF', `<form><input class="field" type="search" enterkeyhint="search" aria-label="Texto a buscar"></form><div class="list"></div>`, () => { run++ })
+        const inp = $('input', b), out = $('.list', b); inp.focus()
+        $('form', b).onsubmit = async (e: Event) => {
+            e.preventDefault(); inp.blur(); const q = inp.value.trim(), r = ++run; if (!q) return
+            out.innerHTML = '<p class="opt">Buscando…</p>'; let k = 0
+            for await (const x of doc!.search(q, () => r === run)) {
+                if (r !== run) return
+                if (!k++) out.innerHTML = ''
+                const t = document.createElement('button'); t.className = 'li'; t.innerHTML = `<small>Página ${x.page + 1}</small><br>${esc(x.pre)}<b class="on">${esc(x.hit)}</b>${esc(x.post)}`
+                t.onclick = () => { closeSheet(); chrome(false); jump(x.page) }; out.append(t)
+                if (k >= 200) break
+            }
+            if (r === run && !k) out.innerHTML = `<p class="opt">Nada encontrado para “${esc(q)}”. PDFs digitalizados não têm texto para buscar.</p>`
+        }
+    }
     range.oninput = () => pl.textContent = `Página ${range.value} de ${n}`
     range.onchange = () => jump(+range.value - 1)
-    el.querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.onclick = () => b.dataset.a === 'x' ? exit() : settings())
+    el.querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.onclick = () => ({ x: exit, set: settings, toc, find, text: () => swap?.() } as any)[b.dataset.a!]())
     layout(); chrome(true); setTimeout(() => { if (el.isConnected && !el.hidden && !document.querySelector('#sheet:not([hidden])')) chrome(false) }, 1800)
-    return { turn, key: k => k === 'ArrowRight' ? turn(rtl ? -1 : 1) : turn(rtl ? 1 : -1), close: () => { removeEventListener('resize', resized); token++; io?.disconnect(); cache.clear(); el.innerHTML = '' } }
+    return { turn, key: k => k === 'ArrowRight' ? turn(rtl ? -1 : 1) : turn(rtl ? 1 : -1), close: () => { removeEventListener('resize', resized); token++; io?.disconnect(); cache.clear(); doc?.close(); el.classList.remove('night'); el.innerHTML = '' } }
 }

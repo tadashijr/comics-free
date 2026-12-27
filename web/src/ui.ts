@@ -11,6 +11,7 @@ const P: Record<string, string> = {
     play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', prev: '<path d="M18 6l-8 6 8 6zM6 6v12"/>', next: '<path d="M6 6l8 6-8 6zM18 6v12"/>',
     voice: '<path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 010 6M19 6.500a8 8 0 010 11"/>',
     cal: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4"/>',
+    text: '<path d="M4 6h16M4 10h16M4 14h16M4 18h9"/>', page: '<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>',
     folder: '<path d="M3 6h6l2 2h10v11H3z"/>', file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>',
     edit: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', del: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>', check: '<path d="M5 13l4 4L19 7"/>',
 }

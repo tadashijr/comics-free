@@ -2,7 +2,7 @@
 
 **[Página e download](https://tadashijr.github.io/comics-free/)** · [Histórico de versões](CHANGELOG.md)
 
-Leitor Android offline de CBR, CBZ, pastas de imagens, EPUB e MOBI/AZW3 (sem DRM). Pacote `app.comicsfree.reader`, Android 8.0+.
+Leitor Android offline de CBR, CBZ, pastas de imagens, EPUB, MOBI/AZW3 e PDF (sem DRM nem senha). Pacote `app.comicsfree.reader`, Android 8.0+.
 
 Inclui leitura quadro a quadro (`panels.ts`), voz do Android (`speech.ts`), tradução de trechos (`translate.ts`), agrupamento de séries (`series.ts`) e plano de leitura com lembretes (`plan.ts`).
 
@@ -13,6 +13,7 @@ Inclui leitura quadro a quadro (`panels.ts`), voz do Android (`speech.ts`), trad
 | `android/src/.../Core.java` | Armazenamento, ZIP, identificação de formato, StarDict. Java puro, sem API Android |
 | `android/src/.../MainActivity.java` | WebView, seletor de arquivos, ponte `Native` |
 | `web/src/` | Interface em TypeScript: `comic.ts`, `book.ts`, `dict.ts`, `importer.ts` |
+| `web/src/pdf.ts` | Leitor de PDF e extração do texto (pdf.js, carregado sob demanda) |
 | `web/src/plan.ts` e `android/.../Reminder*.java` | Plano de leitura e lembretes |
 | `docs/` | Página de download (GitHub Pages) |
 | `dev/` | Servidor de teste no PC e testes de ponta a ponta |
