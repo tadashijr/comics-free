@@ -8,7 +8,7 @@ import type { Reader } from './main'
 
 /** Com `doc`, as páginas vêm de um PDF; sem ele, das imagens do quadrinho. `swap` alterna para o modo texto. */
 export const openComic = (it: Item, el: HTMLElement, exit: () => void, doc?: Pdf, swap?: () => void): Reader => {
-    const n = doc?.n ?? it.pages!, url = (i: number) => `/page/${it.id}/${i}`, px = innerWidth * devicePixelRatio, modeKey = doc ? 'pdfMode' : 'mode'
+    const n = doc?.n ?? it.pages!, url = (i: number) => `/page/${it.id}/${i}`, px = Math.min(innerWidth, innerHeight) * devicePixelRatio, big = Math.min(2600, px * 2), mid = Math.min(2200, px * 1.5), modeKey = doc ? 'pdfMode' : 'mode'
     let mode = it.set.mode ?? db.prefs[modeKey] ?? 'scroll', rtl = !!it.set.rtl
     let cur = Math.min(it.pos?.page ?? 0, n - 1), shown: number[] = [], token = 0
     let s = 1, tx = 0, ty = 0
@@ -27,7 +27,7 @@ export const openComic = (it: Item, el: HTMLElement, exit: () => void, doc?: Pdf
     const load = (i: number) => {
         let p = cache.get(i)
         if (!p) {
-            p = doc ? doc.image(i, Math.min(2600, px * 2)) as Promise<HTMLImageElement> : new Promise(ok => {
+            p = doc ? doc.image(i, big) as Promise<HTMLImageElement> : new Promise(ok => {
                 const im = new Image(); im.draggable = false; im.alt = `Página ${i + 1}`
                 im.onload = () => (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => ok(im))
                 im.onerror = () => { im.dataset.bad = '1'; ok(im) }
@@ -65,6 +65,7 @@ export const openComic = (it: Item, el: HTMLElement, exit: () => void, doc?: Pdf
 
     const progress = () => {
         const last = mode === 'scroll' ? cur : shown[shown.length - 1] ?? cur
+        doc?.focus(cur, mode === 'scroll' ? mid : big)
         it.pos = { page: cur }; it.progress = n < 2 ? 1 : last / (n - 1); track(it); save()
         range.value = String(cur + 1); range.dir = rtl && mode !== 'scroll' ? 'rtl' : 'ltr'
         pl.textContent = `Página ${cur + 1}${last > cur ? '–' + (last + 1) : ''} de ${n}` + (mode === 'panel' && at >= 0 ? `, quadro ${at + 1} de ${boxes.length}` : '')
@@ -81,7 +82,7 @@ export const openComic = (it: Item, el: HTMLElement, exit: () => void, doc?: Pdf
 
     const show = async (i: number, end = false) => {
         const t = ++token
-        cur = Math.max(0, Math.min(n - 1, i))
+        cur = Math.max(0, Math.min(n - 1, i)); doc?.focus(cur, big)
         const sp = await spread(cur), ims = await Promise.all(sp.map(load))
         const bx = mode === 'panel' ? await panels(cur) : []
         if (t !== token) return
@@ -164,7 +165,7 @@ export const openComic = (it: Item, el: HTMLElement, exit: () => void, doc?: Pdf
     addEventListener('resize', resized)
     const strip = () => {
         shown = []
-        view.innerHTML = `<div class="strip"><div>${Array.from({ length: n }, (_, i) => `<div class="pg" data-i="${i}" style="aspect-ratio:${doc?.ratio ?? 2 / 3}"></div>`).join('')}</div></div>`
+        view.innerHTML = `<div class="strip"><div>${Array.from({ length: n }, (_, i) => `<div class="pg" data-i="${i}" data-n="${i + 1}" style="aspect-ratio:${doc?.ratio ?? 2 / 3}"></div>`).join('')}</div></div>`
         const st: HTMLElement = $('.strip', view), pgs = [...st.querySelectorAll<HTMLElement>('.pg')]
         let z = 1, lock = true
         // Fora da área visível, troca a imagem por um espaço do mesmo tamanho: memória constante em arquivos longos.
@@ -179,7 +180,8 @@ export const openComic = (it: Item, el: HTMLElement, exit: () => void, doc?: Pdf
                     if (lock) pgs[cur].scrollIntoView(); else if (above) st.scrollTop += p.offsetHeight - h0
                 }
                 const bad = () => { p.innerHTML = `<p class="miss">Não foi possível abrir a página ${+p.dataset.i! + 1}.</p>` }
-                if (doc) return void doc.image(+p.dataset.i!, Math.min(2200, px * 1.5), () => !!p.dataset.on && p.isConnected).then(im => { if (!im || !p.dataset.on || p.firstChild) return; im.dataset.bad ? bad() : (p.append(im), fit(im)) })
+                if (doc) return void doc.image(+p.dataset.i!, mid, () => !!p.dataset.on && p.isConnected, c => { if (p.dataset.on && !p.firstChild) { p.append(c); fit({ naturalWidth: c.width, naturalHeight: c.height } as any) } })
+                    .then(im => { if (!im || !p.dataset.on || p.querySelector('img')) return; if (im.dataset.bad) return bad(); p.replaceChildren(im); fit(im) })
                 const im = new Image(); im.alt = `Página ${+p.dataset.i! + 1}`; im.src = url(+p.dataset.i!)
                 im.onload = () => fit(im); im.onerror = bad
                 p.append(im)

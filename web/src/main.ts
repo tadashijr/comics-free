@@ -144,7 +144,7 @@ const prefs = () => {
         + seg('Agrupar edições da mesma série', 'group', db.prefs.group, [['true', 'Sim'], ['false', 'Não']])
         + `<div class="opt"><span>Dicionários offline</span>${ds.map(d => `<div class="row" style="margin:0"><p>${esc(d.name)}<br><small>${esc(d.words)} verbetes</small></p><button class="icon danger" data-d="${d.id}" aria-label="Remover ${esc(d.name)}">${icon('del')}</button></div>`).join('') || '<p>Nenhum instalado. Sem dicionário offline, a consulta usa o Wikcionário pela internet.</p>'}
         <div class="btns"><button data-add>Adicionar dicionário (.zip StarDict)</button></div></div>
-        <div class="opt"><span>Sobre</span><p>Comics Free 2.3.0. Usa foliate-js (MIT), pdf.js (Apache 2.0), zip.js (BSD-3), fflate (MIT) e node-unrar-js (MIT, com código UnRAR) e as fontes Literata, Merriweather, Lora, Bitter, Inter, Atkinson Hyperlegible, OpenDyslexic e JetBrains Mono (OFL 1.1).</p></div>`)
+        <div class="opt"><span>Sobre</span><p>Comics Free 2.3.1. Usa foliate-js (MIT), pdf.js (Apache 2.0), zip.js (BSD-3), fflate (MIT) e node-unrar-js (MIT, com código UnRAR) e as fontes Literata, Merriweather, Lora, Bitter, Inter, Atkinson Hyperlegible, OpenDyslexic e JetBrains Mono (OFL 1.1).</p></div>`)
     bindSeg(b, (k, v) => { if (k === 'group') { db.prefs.group = v === 'true'; save(); render() } else { db.prefs.theme = v; save(); theme() } })
     $('[data-add]', b).onclick = () => { closeSheet(); call('ui.pick') }
     b.querySelectorAll<HTMLElement>('[data-d]').forEach(x => x.onclick = () => { call('dictDelete', x.dataset.d); prefs() })

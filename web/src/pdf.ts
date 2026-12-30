@@ -28,28 +28,60 @@ export const openPdf = async (id: string, size: number) => {
     const n: number = doc.numPages
     const page1 = (await doc.getPage(1)).getViewport({ scale: 1 })
 
-    // Uma página desenhada por vez; a mais recente passa na frente.
-    const queue: (() => Promise<void>)[] = []; let busy = false
-    const pump = async () => { if (busy) return; busy = true; while (queue.length) await queue.pop()!(); busy = false }
+    // Uma página desenhada por vez, sempre a mais próxima do ponto de leitura. As prontas ficam guardadas, já comprimidas.
+    let near = 0
+    const dist = (i: number) => i >= near ? i - near : near - i + .5
+    const queue: { i: number; run: () => Promise<void> }[] = []; let busy = false, closed = false
+    const pump = async () => {
+        if (busy) return; busy = true; await null // espera a fila deste instante se completar antes de escolher
+        while (queue.length && !closed) { let k = 0; queue.forEach((q, j) => { if (dist(q.i) < dist(queue[k].i)) k = j }); await queue.splice(k, 1)[0].run() }
+        busy = false
+    }
+    const done = new Map<string, Blob>(); let bytes = 0
+    const keep = (k: string, b: Blob) => {
+        if (done.has(k)) return
+        done.set(k, b); bytes += b.size
+        while (bytes > 120e6 && done.size > 1) { const far = [...done.keys()].reduce((x, y) => dist(parseInt(y)) > dist(parseInt(x)) ? y : x); if (far === k) break; bytes -= done.get(far)!.size; done.delete(far) }
+    }
+    const making = new Map<string, Promise<Blob | null>>()
+    /** Página já comprimida. `early` recebe o desenho pronto, antes da compressão. Nulo quando deixou de ser necessária. */
+    const make = (i: number, width: number, wanted: () => boolean, early?: (c: HTMLCanvasElement) => void): Promise<Blob | null> => {
+        const k = `${i}:${Math.round(width)}`, hit = done.get(k); if (hit) return Promise.resolve(hit)
+        const old = making.get(k); if (old) return old.then(b => b ?? (wanted() ? make(i, width, wanted, early) : null))
+        const pr = new Promise<Blob | null>((ok, no) => {
+            queue.push({ i, run: async () => {
+                if (!wanted()) return ok(null)
+                try {
+                    const p = await doc.getPage(i + 1), v = p.getViewport({ scale: 1 })
+                    const scale = Math.min(width / v.width, Math.sqrt(9e6 / (v.width * v.height))), vp = p.getViewport({ scale })
+                    const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height)
+                    await p.render({ canvas: c, canvasContext: c.getContext('2d', { alpha: false }), viewport: vp, background: '#ffffff' }).promise
+                    p.cleanup(); early?.(c)
+                    const saved = new Promise<Blob>((y, n) => c.toBlob(x => x ? y(x) : n(new Error('imagem')), 'image/jpeg', .92))
+                    saved.then(b => { keep(k, b); ok(b) }, no)
+                    await saved.catch(() => { })
+                } catch (e) { no(e) }
+            } }); pump()
+        })
+        making.set(k, pr); const end = () => { making.delete(k) }; pr.then(end, end)
+        return pr
+    }
     /** Página como imagem, com até `width` pixels de largura. */
-    const image = (i: number, width: number, wanted: () => boolean = () => true) => new Promise<HTMLImageElement | null>(ok => {
-        queue.push(async () => {
-            if (!wanted()) return ok(null)
-            const im = new Image(); im.draggable = false; im.alt = `Página ${i + 1}`
-            try {
-                const p = await doc.getPage(i + 1), v = p.getViewport({ scale: 1 })
-                const scale = Math.min(width / v.width, Math.sqrt(9e6 / (v.width * v.height))), vp = p.getViewport({ scale })
-                const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height)
-                await p.render({ canvas: c, canvasContext: c.getContext('2d', { alpha: false }), viewport: vp, background: '#ffffff' }).promise
-                const b: Blob = await new Promise((y, no) => c.toBlob(x => x ? y(x) : no(new Error('imagem')), 'image/jpeg', .93))
-                c.width = c.height = 0; p.cleanup()
-                const u = URL.createObjectURL(b)
-                await new Promise<void>((y, no) => { im.onload = () => y(); im.onerror = () => no(new Error('imagem')); im.src = u })
-                await im.decode?.().catch(() => { }); URL.revokeObjectURL(u)
-            } catch (e) { console.warn('página', i + 1, e); im.dataset.bad = '1' }
-            ok(im)
-        }); pump()
-    })
+    const image = async (i: number, width: number, wanted: () => boolean = () => true, early?: (c: HTMLCanvasElement) => void): Promise<HTMLImageElement | null> => {
+        const im = new Image(); im.draggable = false; im.alt = `Página ${i + 1}`
+        try {
+            const b = await make(i, width, wanted, early); if (!b) return null
+            const u = URL.createObjectURL(b)
+            await new Promise<void>((y, no) => { im.onload = () => y(); im.onerror = () => no(new Error('imagem')); im.src = u })
+            await im.decode?.().catch(() => { }); URL.revokeObjectURL(u)
+        } catch (e) { console.warn('página', i + 1, e); im.dataset.bad = '1' }
+        return im
+    }
+    /** Informa a página em leitura e adianta as vizinhas. */
+    const focus = (i: number, width: number) => {
+        near = i
+        for (const k of [1, 2, 3, 4, 5, 6, -1, -2]) if (i + k >= 0 && i + k < n) make(i + k, width, () => dist(i + k) <= 7).catch(() => { })
+    }
 
     /** Linhas de texto da página, na ordem do arquivo. */
     const lines = async (i: number): Promise<Line[]> => {
@@ -137,7 +169,7 @@ export const openPdf = async (id: string, size: number) => {
             for (let k = g.indexOf(f); k >= 0; k = g.indexOf(f, k + f.length)) yield { page: i, pre: (k > 40 ? '…' : '') + t.slice(Math.max(0, k - 40), k), hit: t.slice(k, k + f.length), post: t.slice(k + f.length, k + f.length + 60) }
         }
     }
-    const close = () => { queue.length = 0; doc.destroy?.(); setTimeout(() => worker.terminate(), 300) }
+    const close = () => { closed = true; queue.length = 0; done.clear(); doc.destroy?.(); setTimeout(() => worker.terminate(), 300) }
 
     /** Livro no formato que o leitor de EPUB entende, com o texto extraído. */
     const book = async (title: string) => {
@@ -158,6 +190,6 @@ export const openPdf = async (id: string, size: number) => {
             getTOCFragment: (d: Document, id: string) => d.getElementById(id), isExternal: (h: string) => /^\w+:/i.test(h), destroy: close,
         }
     }
-    return { n, ratio: page1.width / page1.height, author: String(meta?.info?.Author ?? '').trim(), image, toc, search, hasText, book, close }
+    return { n, ratio: page1.width / page1.height, author: String(meta?.info?.Author ?? '').trim(), image, focus, toc, search, hasText, book, close }
 }
 ;(window as any).openPdf = openPdf

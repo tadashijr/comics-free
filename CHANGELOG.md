@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 2.3.1 (30/12/2026)
+- PDF: a página em leitura é desenhada primeiro. Antes, as vizinhas passavam na frente e a tela ficava preta por segundos.
+- PDF: páginas prontas ficam guardadas durante a leitura e as próximas são adiantadas.
+- Rolagem contínua mostra o número da página enquanto ela carrega.
+
 ## 2.3.0 (26/12/2026)
 - Leitura de PDF em páginas: contínua, única, dupla ou quadro a quadro, com sumário, busca e cores invertidas.
 - Modo texto para PDF: junta os parágrafos, remove cabeçalhos repetidos e usa fontes, cores, voz, dicionário, destaques e notas.

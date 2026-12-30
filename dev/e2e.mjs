@@ -237,6 +237,12 @@ await t('PDF em páginas: rolagem, nitidez, sumário, busca, duplo e invertido',
     await setT(['[data-v=single]', '[data-k=night] [data-v=true]']); await wait(900); if (!/invert/.test(await pg.locator('.stage img').evaluate(i => getComputedStyle(i).filter))) throw Error('invertido'); await chrome(false); await tap(380); await wait(500); eq(+(await pos()).match(/Página (\d+)/)[1], alvo + 1); await shot('72-invertido')
     await setT(['[data-k=night] [data-v=false]']); return `capítulo 4 na página ${alvo}, imagem de ${im[0]} px`
 })
+await t('PDF: a página em leitura é desenhada antes das vizinhas', async () => {
+    const volta = +(await pos()).match(/Página (\d+)/)[1]; await setT(['[data-v=scroll]']); await wait(1500); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+    const ordem = await pg.evaluate(async () => { const s = document.querySelector('.strip'), pgs = [...s.querySelectorAll('.pg')], out = []; s.dispatchEvent(new Event('wheel')); const ob = new MutationObserver(l => l.forEach(m => m.addedNodes.length && out.push(+m.target.dataset.n))); pgs.forEach(p => ob.observe(p, { childList: true })); s.scrollTop = pgs[27].offsetTop; const t = Date.now(); while (!out.length && Date.now() - t < 9000) await new Promise(r => setTimeout(r, 20)); return out })
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); if (Math.abs(ordem[0] - 28) > 1) throw Error('primeira desenhada: ' + ordem); await wait(1500); await setT(['[data-v=single]']); await wait(600); await chrome(true)
+    await pg.locator('#reader input[type=range]').evaluate((r, v) => { r.value = v; r.dispatchEvent(new Event('change')) }, volta); await wait(700); eq(+(await pos()).match(/Página (\d+)/)[1], volta); return 'primeira: ' + ordem[0]
+})
 await t('PDF em modo texto: mesmo ponto, parágrafos inteiros, sem cabeçalho nem hífen', async () => {
     const p0 = +(await pos()).match(/Página (\d+)/)[1]; await chrome(true); await pg.locator('#reader [data-a=text]').tap(); await wait(1500); await lido(); await wait(900); const p1 = +(await pos()).match(/Página (\d+)/)[1]; if (Math.abs(p1 - p0) > 1) throw Error(`${p0} → ${p1}`); await shot('73-texto')
     const bad = [], ps = []; const n = await pg.evaluate(() => document.querySelector('foliate-view').book.sections.length)
